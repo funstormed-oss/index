@@ -1,0 +1,157 @@
+Teodor Kolev, [29.1.2026 г. 18:19]
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Виртуално цепене на платна – TipTop 4000</title>
+<style>
+body { margin:0; overflow:hidden; font-family: monospace; background:#111; }
+canvas { display:block; width:100vw; height:100vh; }
+#ui { position: fixed; top:10px; left:50%; transform:translateX(-50%); color:#0f0; z-index:10;
+      background:rgba(0,0,0,0.5); padding:6px 12px; border-radius:8px; font-size:18px; }
+#step { position: fixed; bottom:10px; left:50%; transform:translateX(-50%);
+       color:#ff0; background:rgba(0,0,0,0.5); padding:6px 12px; border-radius:8px; font-size:16px; }
+</style>
+</head>
+<body>
+
+<div id="ui">🧰 Score: <b id="score">0</b></div>
+<div id="step">Стъпка: Цепене на платна</div>
+<canvas id="canvas"></canvas>
+
+<script>
+let canvas = document.getElementById("canvas");
+let ctx = canvas.getContext("2d");
+let scoreEl = document.getElementById("score");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let score = 0;
+let holding = false;
+let particles = [];
+let time = 0;
+
+// Ленти/платна
+let strips = [];
+const STRIP_COUNT = 5;
+
+// Стъпки с имена
+const STEP_NAMES = ["Цепене", "Шлайфане", "TipTop 4000", "Затваряне"];
+
+for(let i=0;i<STRIP_COUNT;i++){
+  let width = 150;
+  let height = 25;
+  let x = Math.random()*(canvas.width-width);
+  let y = 100 + i*120;
+  strips.push({x,y,width,height,step:0,progress:0});
+}
+
+// Touch/mouse
+canvas.addEventListener("mousedown", ()=>holding=true);
+canvas.addEventListener("mouseup", ()=>holding=false);
+canvas.addEventListener("touchstart", ()=>holding=true);
+canvas.addEventListener("touchend", ()=>holding=false);
+
+canvas.addEventListener("mousemove", e=>{mouseX=e.clientX; mouseY=e.clientY;});
+canvas.addEventListener("touchmove", e=>{
+  mouseX = e.touches[0].clientX;
+  mouseY = e.touches[0].clientY;
+});
+
+let mouseX = canvas.width/2;
+let mouseY = canvas.height/2;
+
+// Particle system
+function spawnParticle(x,y,intense=false){
+  let count = intense ? 5 : 1;
+  for(let i=0;i<count;i++){
+    particles.push({
+      x,y,
+      vx:(Math.random()-0.5)*4,
+      vy:(Math.random()-0.5)*4,
+      life:30 + (intense?10:0),
+      alpha:1
+    });
+  }
+}
+function updateParticles(){
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.life--;
+    p.alpha = p.life/40;
+    ctx.fillStyle = rgba(255,165,0,${p.alpha}); // оранжево
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,4,0,Math.PI*2);
+    ctx.fill();
+  });
+  particles = particles.filter(p => p.life>0);
+}
+
+// Draw
+function draw(){
+  time += 0.1;
+  ctx.fillStyle="#111";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  strips.forEach(s=>{
+    // Докосване
+    if(holding){
+      if(mouseX>s.x && mouseX<s.x+s.width && mouseY>s.y && mouseY<s.y+s.height){
+        let intense = (STEP_NAMES[s.step]==="TipTop 4000");
+        spawnParticle(mouseX, mouseY,intense);
+        if(s.step<STEP_NAMES.length) s.progress++;
+        if(s.progress>=40){ 
+          s.step++; 
+          s.progress=0; 
+        }
+        if(s.step>=STEP_NAMES.length){ 
+          score += 5; 
+          s.step = 0; 
+          s.progress = 0; 
+        }
+      }
+    }
+
+    // Цветове за стъпки
+    let colors = ["#ff0","#0ff","#f0f","#0f0","#fff"];
+    ctx.fillStyle = colors[s.step];
+
+    // TipTop 4000 – ефект на разтягане / залепване
+    let pulse = 0;
+    if(STEP_NAMES[s.step]==="TipTop 4000"){
+      pulse = Math.sin(time*5)*5; // леко разтягане
+      ctx.strokeStyle="orange";
+      ctx.lineWidth = 6;
+      ctx.shadowColor="orange";
+      ctx.shadowBlur=20;
+      ctx.strokeRect(s.x-2-pulse/2,s.y-2,s.width+4+pulse,s.height+4);
+      ctx.shadowBlur=0;
+    }
+
+    // Лента
+    ctx.fillRect(s.x, s.y, s.width * s.progress/40 + pulse, s.height);
+
+    // Рамка
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(s.x, s.y, s.width, s.height);
+
+    // Име на стъпката
+    ctx.fillStyle = "#fff";
+    ctx.font = "16px monospace";
+    ctx.fillText(STEP_NAMES[s.step] || "", s.x, s.y - 5);
+  });
+
+  updateParticles();
+  scoreEl.textContent = score;
+
+Teodor Kolev, [29.1.2026 г. 18:19]
+requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+
+</body>
+</html>
